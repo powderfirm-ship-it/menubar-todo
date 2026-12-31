@@ -250,6 +250,13 @@ private struct TopStrip: View {
     @EnvironmentObject private var state: PanelState
     @StateObject private var loginItem = LaunchAtLogin()
     @AppStorage(Theme.showTimesKey) private var showTimes = true
+    @EnvironmentObject private var shortcut: GlobalShortcut
+
+    private var shortcutLabel: String {
+        guard let combo = shortcut.combo else { return "Open from Anywhere: Off" }
+        if shortcut.registrationFailed { return "\(combo.display) is used by another app" }
+        return "Open from Anywhere: \(combo.display)"
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -263,6 +270,13 @@ private struct TopStrip: View {
                 }
             }
             Spacer()
+            if shortcut.isRecording {
+                Text("Press a new shortcut  ·  Esc to cancel")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+                    .transition(.opacity)
+                Spacer()
+            }
             HStack(spacing: 6) {
                 Button {
                     state.tab = .list
@@ -281,6 +295,16 @@ private struct TopStrip: View {
                     ))
                     Button("Clear Archive") { store.clearCompleted() }
                         .disabled(store.completedItems.isEmpty)
+                    Divider()
+                    Text(shortcutLabel)
+                    Button("Change Shortcut…") { shortcut.isRecording = true }
+                    if shortcut.combo != nil {
+                        Button("Turn Off Shortcut") { shortcut.set(nil) }
+                    } else {
+                        Button("Turn On Shortcut (\(GlobalShortcut.defaultCombo.display))") {
+                            shortcut.set(GlobalShortcut.defaultCombo)
+                        }
+                    }
                     Divider()
                     Button("Quit Menubar Todo") { NSApp.terminate(nil) }
                         .keyboardShortcut("q")

@@ -55,6 +55,7 @@ final class TodoPanel: NSPanel {
 final class PanelController: NSObject {
     private let store: TodoStore
     private let state = PanelState()
+    private var shortcut: GlobalShortcut!
     private let panel = TodoPanel()
     private let hostingView: NSHostingView<AnyView>
     private weak var statusItem: NSStatusItem?
@@ -70,9 +71,12 @@ final class PanelController: NSObject {
         hostingView = NSHostingView(rootView: AnyView(EmptyView()))
         super.init()
 
+        shortcut = GlobalShortcut(onPress: { [weak self] in self?.toggle() })
+
         let root = PanelView()
             .environmentObject(store)
             .environmentObject(state)
+            .environmentObject(shortcut)
         hostingView.rootView = AnyView(root)
         // Report the SwiftUI content's size as intrinsicContentSize so we can
         // measure it; the panel frame itself is set by `place()`.
@@ -122,6 +126,7 @@ final class PanelController: NSObject {
         guard panel.isVisible else { return }
         store.endEditing()
         state.dragging = nil
+        shortcut.isRecording = false
         panel.orderOut(nil)
         lastClosed = Date()
         statusItem?.button?.highlight(false)
@@ -188,9 +193,9 @@ final class PanelController: NSObject {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let keyCode = event.keyCode
             let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            let key = event.charactersIgnoringModifiers?.lowercased()
+            let chars = event.charactersIgnoringModifiers
             let handled = MainActor.assumeIsolated {
-                self?.handleKey(keyCode: keyCode, mods: mods, key: key) ?? false
+                self?.handleKey(keyCode: keyCode, mods: mods, chars: chars) ?? false
             }
             return handled ? nil : event
         }
@@ -204,8 +209,12 @@ final class PanelController: NSObject {
     }
 
     /// Returns true when the key was handled and should be swallowed.
-    private func handleKey(keyCode: UInt16, mods: NSEvent.ModifierFlags, key: String?) -> Bool {
+    private func handleKey(keyCode: UInt16, mods: NSEvent.ModifierFlags, chars: String?) -> Bool {
         guard panel.isKeyWindow else { return false }
+        if shortcut.isRecording {
+            return shortcut.record(keyCode: keyCode, modifiers: mods, characters: chars)
+        }
+        let key = chars?.lowercased()
         if keyCode == 53 {  // Esc: leave the row, or close if not editing
             if store.editingID != nil { store.endEditing() } else { close() }
             return true

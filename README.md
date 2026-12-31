@@ -12,6 +12,7 @@ checkmark icon in the menu bar and a black panel drops down with your to-dos.
 | Do this | To |
 |---|---|
 | Click the menu-bar icon | Open or close the panel |
+| **⌃⌥T** from any app | Open or close the panel (change it in ••• → Change Shortcut…, or turn it off) |
 | **+** or **⌘N** | Add a to-do (a new row opens with the cursor in it) |
 | Type, then **Return** | Save it and drop straight into a new row below |
 | **Return** on an empty row, or **Esc** | Stop adding |
@@ -23,7 +24,7 @@ checkmark icon in the menu bar and a black panel drops down with your to-dos.
 | Hover a row, click **×** | Delete it |
 | Hover a row, click the **calendar** | Give it a due date (Today, Tomorrow, Next Week, or any day). Click the date chip to change or remove it |
 | **Esc** (not typing), **⌘W**, or click anywhere else | Close the panel |
-| **•••** menu | Show Times, Launch at Login, Clear Archive, Quit |
+| **•••** menu | Show Times, Launch at Login, Clear Archive, the open-from-anywhere shortcut, Quit |
 
 ### Timing
 
@@ -79,6 +80,9 @@ make clean
 - `LSUIElement = true` and `.accessory` activation policy keep it out of the
   Dock and the app switcher.
 - Launch at Login uses `SMAppService.mainApp`.
+- The open-from-anywhere shortcut is a Carbon `RegisterEventHotKey` hotkey, so it
+  needs no Accessibility permission. If another app already owns the combo, the
+  ••• menu says so; pick a different one.
 - `scripts/build-app.sh` assembles and ad-hoc signs the `.app` bundle.
 - Design: [design/BRIEF.md](design/BRIEF.md). The Paper file is "Menubar Todo".
 
