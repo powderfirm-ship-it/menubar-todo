@@ -52,3 +52,6 @@ Paper page **v2 · Notch style**. Inspired by notch/widget apps, but the panel s
 **Change after approval:** done to-dos auto-archive. A checked row keeps its green check for about a second, then moves to the archive (tray) tab. The tab and menu items are labelled Archive.
 
 Screens: `screens/v2/02-list.png` · `03-empty` · `04-add-new-row-focused` · `05-enter-next-row`
+
+**Timing (added after build):** each to-do stores `createdAt` (first save), `completedAt`, and an optional `dueDate` (day only). Row metadata uses 11pt Medium tabular figures on the right: active rows show a due chip (`#2C2C2E` capsule; red `#FF6961` when overdue, green when today) or the creation time in `#636366` (switchable with ••• → Show Times); archived rows show "took 3h 20m" in `#8E8E93`, or "on time" (green) / "Nd late" (red) when there was a due date. Due dates are set from a calendar button on hover or while typing.
+

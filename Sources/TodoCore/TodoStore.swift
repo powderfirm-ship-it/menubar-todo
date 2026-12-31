@@ -5,21 +5,45 @@ public struct Todo: Codable, Identifiable, Equatable, Sendable {
     public var id: UUID
     public var title: String
     public var isDone: Bool
+    /// When the to-do was first saved.
     public var createdAt: Date
     public var completedAt: Date?
+    /// Optional deadline, stored as the start of the due day.
+    public var dueDate: Date?
 
     public init(
         id: UUID = UUID(),
         title: String,
         isDone: Bool = false,
         createdAt: Date = Date(),
-        completedAt: Date? = nil
+        completedAt: Date? = nil,
+        dueDate: Date? = nil
     ) {
         self.id = id
         self.title = title
         self.isDone = isDone
         self.createdAt = createdAt
         self.completedAt = completedAt
+        self.dueDate = dueDate
+    }
+
+    /// How long it took from creation to being checked off.
+    public var timeToComplete: TimeInterval? {
+        guard isDone, let completedAt else { return nil }
+        return max(0, completedAt.timeIntervalSince(createdAt))
+    }
+
+    /// Whole days past the due day it was completed (0 or less = on time).
+    public func daysLate(calendar: Calendar = .current) -> Int? {
+        guard isDone, let completedAt, let dueDate else { return nil }
+        let due = calendar.startOfDay(for: dueDate)
+        let done = calendar.startOfDay(for: completedAt)
+        return calendar.dateComponents([.day], from: due, to: done).day
+    }
+
+    public func isOverdue(now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        guard !isDone, let dueDate else { return false }
+        return calendar.startOfDay(for: now) > calendar.startOfDay(for: dueDate)
     }
 }
 
@@ -41,6 +65,8 @@ public final class TodoStore: ObservableObject {
     }
 
     private let fileURL: URL?
+    /// Rows opened with + / Return that haven't been saved with text yet.
+    private var unsaved: Set<UUID> = []
 
     public init(fileURL: URL? = TodoStore.defaultFileURL) {
         self.fileURL = fileURL
@@ -91,6 +117,7 @@ public final class TodoStore: ObservableObject {
             return current
         }
         let todo = Todo(title: "")
+        unsaved.insert(todo.id)
         let insertAt: Int
         if let id, let i = index(of: id) {
             insertAt = i + 1
@@ -109,6 +136,13 @@ public final class TodoStore: ObservableObject {
         items[i].title = title
     }
 
+    /// Sets or clears the deadline. Only the day matters.
+    public func setDueDate(_ date: Date?, for id: UUID, calendar: Calendar = .current) {
+        guard let i = index(of: id) else { return }
+        items[i].dueDate = date.map { calendar.startOfDay(for: $0) }
+        save()
+    }
+
     /// Return key. Saves the row and opens a new one below it. Return on an
     /// empty row ends the run instead (and removes the empty row).
     @discardableResult
@@ -122,6 +156,7 @@ public final class TodoStore: ObservableObject {
             return nil
         }
         items[i].title = trimmed
+        markSaved(i)
         save()
         if items[i].isDone {
             editingID = nil
@@ -209,8 +244,18 @@ public final class TodoStore: ObservableObject {
         let trimmed = items[i].title.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
             items.remove(at: i)
-        } else if trimmed != items[i].title {
-            items[i].title = trimmed
+            unsaved.remove(id)
+        } else {
+            if trimmed != items[i].title { items[i].title = trimmed }
+            markSaved(i)
+        }
+    }
+
+    /// The creation time is when a to-do first gets saved with text, not when
+    /// its empty row was opened.
+    private func markSaved(_ i: Int) {
+        if unsaved.remove(items[i].id) != nil {
+            items[i].createdAt = Date()
         }
     }
 }

@@ -102,6 +102,7 @@ private struct TopStrip: View {
     @EnvironmentObject private var store: TodoStore
     @EnvironmentObject private var state: PanelState
     @StateObject private var loginItem = LaunchAtLogin()
+    @AppStorage(Theme.showTimesKey) private var showTimes = true
 
     var body: some View {
         HStack(spacing: 0) {
@@ -126,6 +127,7 @@ private struct TopStrip: View {
                 .help("New to-do (⌘N)")
 
                 Menu {
+                    Toggle("Show Times", isOn: $showTimes)
                     Toggle("Launch at Login", isOn: Binding(
                         get: { loginItem.isEnabled },
                         set: { loginItem.set($0) }
@@ -243,6 +245,8 @@ private struct TodoRow: View {
     let todo: Todo
     var focusedID: FocusState<UUID?>.Binding
     @State private var hovering = false
+    @State private var pickingDate = false
+    @AppStorage(Theme.showTimesKey) private var showTimes = true
 
     private var isEditing: Bool { store.editingID == todo.id }
 
@@ -261,6 +265,8 @@ private struct TodoRow: View {
 
             title
 
+            meta
+
             trailing.frame(width: 16, height: 16)
         }
         .padding(.horizontal, 8)
@@ -270,6 +276,76 @@ private struct TodoRow: View {
         )
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
+        .onChange(of: pickingDate) { _, open in
+            // Picking a date shouldn't knock you out of the row you're typing in.
+            if !open, isEditing {
+                DispatchQueue.main.async { focusedID.wrappedValue = todo.id }
+            }
+        }
+    }
+
+    // MARK: Timing
+
+    /// Right-hand timing: due date or creation time for open to-dos, how long
+    /// it took (or on time / late, if it had a due date) for done ones.
+    @ViewBuilder
+    private var meta: some View {
+        if todo.isDone {
+            if let late = todo.daysLate() {
+                Text(late <= 0 ? "on time" : "\(late)d late")
+                    .font(Theme.metaFont)
+                    .foregroundStyle(late <= 0 ? Theme.accent : Theme.late)
+            } else if let took = todo.timeToComplete {
+                Text("took \(TodoFormat.duration(took))")
+                    .font(Theme.metaFont)
+                    .foregroundStyle(Theme.secondary)
+            }
+        } else {
+            HStack(spacing: 8) {
+                if todo.dueDate == nil, showTimes, !isEditing, !todo.title.isEmpty {
+                    Text(TodoFormat.created(todo.createdAt))
+                        .font(Theme.metaFont)
+                        .foregroundStyle(Theme.tertiary)
+                }
+                if todo.dueDate != nil || isEditing || hovering || pickingDate {
+                    dueButton
+                }
+            }
+        }
+    }
+
+    private var dueButton: some View {
+        Button { pickingDate.toggle() } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "calendar")
+                    .font(.system(size: 10, weight: .semibold))
+                if let due = todo.dueDate {
+                    Text(TodoFormat.day(due)).font(Theme.metaFont)
+                }
+            }
+            .foregroundStyle(dueColor)
+            .padding(.horizontal, todo.dueDate == nil ? 2 : 6)
+            .frame(height: 18)
+            .background(
+                Capsule().fill(todo.dueDate == nil ? Color.clear : Theme.pill)
+            )
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(todo.dueDate == nil ? "Add a due date" : "Change due date")
+        .popover(isPresented: $pickingDate, arrowEdge: .bottom) {
+            DuePicker(current: todo.dueDate) { date in
+                store.setDueDate(date, for: todo.id)
+                pickingDate = false
+            }
+        }
+    }
+
+    private var dueColor: Color {
+        guard let due = todo.dueDate else { return Theme.secondary }
+        if todo.isOverdue() { return Theme.late }
+        if Calendar.current.isDateInToday(due) { return Theme.accent }
+        return Theme.primary
     }
 
     private var rowFill: Color {
@@ -310,7 +386,7 @@ private struct TodoRow: View {
                 .onTapGesture {
                     if !todo.isDone { store.editingID = todo.id }
                 }
-                .help(todo.title)
+                .help(todo.title + "\n" + TodoFormat.details(for: todo))
         }
     }
 
@@ -349,6 +425,62 @@ private struct CheckCircle: View {
         }
         .frame(width: 16, height: 16)
         .contentShape(Circle())
+    }
+}
+
+// MARK: - Due date picker
+
+private struct DuePicker: View {
+    let current: Date?
+    let onPick: (Date?) -> Void
+    @State private var selection: Date
+
+    init(current: Date?, onPick: @escaping (Date?) -> Void) {
+        self.current = current
+        self.onPick = onPick
+        _selection = State(initialValue: current ?? Date())
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Due date")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Theme.secondary)
+            HStack(spacing: 6) {
+                quick("Today", days: 0)
+                quick("Tomorrow", days: 1)
+                quick("Next Week", days: 7)
+            }
+            DatePicker("", selection: $selection, displayedComponents: .date)
+                .datePickerStyle(.graphical)
+                .labelsHidden()
+                .tint(Theme.accent)
+                .onChange(of: selection) { _, date in onPick(date) }
+            if current != nil {
+                Button("Remove due date") { onPick(nil) }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.late)
+            }
+        }
+        .padding(12)
+        .environment(\.colorScheme, .dark)
+    }
+
+    private func quick(_ label: String, days: Int) -> some View {
+        Button {
+            let day = Calendar.current.date(byAdding: .day, value: days, to: Date()) ?? Date()
+            onPick(day)
+        } label: {
+            Text(label)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.primary)
+                .padding(.horizontal, 10)
+                .frame(height: 24)
+                .background(Capsule().fill(Theme.pill))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }
 

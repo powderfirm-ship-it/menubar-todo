@@ -21,6 +21,12 @@ enum Theme {
     static let onAccent = Color(hex: 0x0E2A1F)
     static let focusWash = Color(hex: 0x0F2E22)
     static let placeholder = Color(hex: 0x5E8F78)
+    static let late = Color(hex: 0xFF6961)
+
+    static let metaFont = Font.system(size: 11, weight: .medium).monospacedDigit()
+
+    /// UserDefaults key for "Show Times" in the ••• menu.
+    static let showTimesKey = "showTimes"
 
     static let rowFont = Font.system(size: 13, weight: .semibold)
     static let rowDoneFont = Font.system(size: 13, weight: .medium)

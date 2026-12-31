@@ -19,8 +19,22 @@ checkmark icon in the menu bar and a black panel drops down with your to-dos.
 | Tray tab | See archived to-dos. Uncheck one to bring it back, or **Clear** to empty the archive |
 | Click a to-do's text | Edit it |
 | Hover a row, click **×** | Delete it |
+| Hover a row, click the **calendar** | Give it a due date (Today, Tomorrow, Next Week, or any day). Click the date chip to change or remove it |
 | **Esc** (not typing), **⌘W**, or click anywhere else | Close the panel |
-| **•••** menu | Launch at Login, Clear Archive, Quit |
+| **•••** menu | Show Times, Launch at Login, Clear Archive, Quit |
+
+### Timing
+
+Every to-do records when it was created (the moment it's first saved) and
+when it was completed.
+
+- **Active to-dos** show their due date if they have one: red when overdue,
+  green when due today. Otherwise they show when they were created ("4:18 PM"
+  today, then "Yesterday", "Mon", "Dec 20"). Turn creation times off with
+  **••• → Show Times**.
+- **Archived to-dos** show how long they took ("took 5h 20m") if they had no
+  due date, or "on time" / "2d late" if they did.
+- Hover a to-do's text to see the full times.
 
 To-dos are saved as JSON at `~/Library/Application Support/MenubarTodo/todos.json`.
 

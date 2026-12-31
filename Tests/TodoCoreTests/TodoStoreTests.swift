@@ -132,3 +132,82 @@ final class TodoStoreTests: XCTestCase {
         XCTAssertEqual(store.items.map(\.title), ["C"])
     }
 }
+
+@MainActor
+final class TimingTests: XCTestCase {
+    private var cal: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "America/New_York")!
+        return c
+    }()
+    private let en = Locale(identifier: "en_US")
+
+    private func date(_ s: String) -> Date {
+        let f = DateFormatter()
+        f.calendar = cal
+        f.timeZone = cal.timeZone
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        return f.date(from: s)!
+    }
+
+    func testDurationLabels() {
+        XCTAssertEqual(TodoFormat.duration(20), "<1m")
+        XCTAssertEqual(TodoFormat.duration(12 * 60), "12m")
+        XCTAssertEqual(TodoFormat.duration(3 * 3600 + 20 * 60), "3h 20m")
+        XCTAssertEqual(TodoFormat.duration(3 * 3600), "3h")
+        XCTAssertEqual(TodoFormat.duration(2 * 86400 + 4 * 3600 + 59), "2d 4h")
+        XCTAssertEqual(TodoFormat.duration(2 * 86400 + 5 * 60), "2d")
+        XCTAssertEqual(TodoFormat.duration(17 * 86400), "2w 3d")
+    }
+
+    func testDayLabels() {
+        let now = date("2026-12-30 09:00")  // a Wednesday
+        XCTAssertEqual(TodoFormat.day(date("2026-12-30 23:00"), now: now, calendar: cal, locale: en), "Today")
+        XCTAssertEqual(TodoFormat.day(date("2026-12-31 00:00"), now: now, calendar: cal, locale: en), "Tomorrow")
+        XCTAssertEqual(TodoFormat.day(date("2026-12-29 00:00"), now: now, calendar: cal, locale: en), "Yesterday")
+        XCTAssertEqual(TodoFormat.day(date("2027-01-02 00:00"), now: now, calendar: cal, locale: en), "Sat")
+        XCTAssertEqual(TodoFormat.day(date("2026-12-20 00:00"), now: now, calendar: cal, locale: en), "Dec 20")
+        XCTAssertEqual(TodoFormat.day(date("2027-01-12 00:00"), now: now, calendar: cal, locale: en), "Jan 12, 2027")
+    }
+
+    func testTimeToCompleteAndLateness() {
+        var t = Todo(title: "x", createdAt: date("2026-12-30 09:00"))
+        XCTAssertNil(t.timeToComplete)
+        t.isDone = true
+        t.completedAt = date("2026-12-30 12:20")
+        XCTAssertEqual(t.timeToComplete, 3 * 3600 + 20 * 60)
+        XCTAssertNil(t.daysLate(calendar: cal))
+
+        t.dueDate = date("2026-12-30 00:00")
+        XCTAssertEqual(t.daysLate(calendar: cal), 0)
+        t.completedAt = date("2027-01-01 08:00")
+        XCTAssertEqual(t.daysLate(calendar: cal), 2)
+    }
+
+    func testOverdue() {
+        let t = Todo(title: "x", dueDate: date("2026-12-29 00:00"))
+        XCTAssertTrue(t.isOverdue(now: date("2026-12-30 09:00"), calendar: cal))
+        XCTAssertFalse(t.isOverdue(now: date("2026-12-29 23:00"), calendar: cal))
+    }
+
+    func testCreatedAtIsWhenFirstSaved() async throws {
+        let store = TodoStore(fileURL: nil)
+        let id = store.beginNew()
+        let opened = store.items[0].createdAt
+        try await Task.sleep(nanoseconds: 50_000_000)
+        store.setTitle("Later", for: id)
+        store.commit(id)
+        XCTAssertGreaterThan(store.items[0].createdAt, opened)
+    }
+
+    func testDueDateIsStoredAsStartOfDay() {
+        let store = TodoStore(fileURL: nil)
+        let id = store.beginNew()
+        store.setTitle("Pay rent", for: id)
+        store.endEditing()
+        store.setDueDate(date("2027-01-01 15:45"), for: id, calendar: cal)
+        XCTAssertEqual(store.items[0].dueDate, date("2027-01-01 00:00"))
+        store.setDueDate(nil, for: id)
+        XCTAssertNil(store.items[0].dueDate)
+    }
+}
