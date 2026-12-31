@@ -35,3 +35,18 @@ SF Pro (system). Header 15 Bold · rows 13 Regular · section label 11 Semibold 
 
 ## Screens
 `screens/01-menu-bar-item.png` · `02-list-light` · `03-empty-light` · `04-add-new-row-focused` · `05-enter-next-row` · `06-list-dark`
+
+---
+
+# v2: black widget style (proposed, awaiting approval)
+
+Paper page **v2 · Notch style**. Inspired by notch/widget apps, but the panel still drops from the menu-bar icon.
+
+- **Panel:** solid `#000000`, 22pt radius on all corners, ~560pt wide, thin `rgba(255,255,255,0.10)` edge, soft shadow.
+- **Top strip:** tab pills on the left (List is active in a `#2C2C2E` pill; the tray tab is Completed/history), with + and ••• (settings menu) on the right.
+- **Today tile** (132pt square, `#1C1C1E`, 16pt radius): date in blue caps, large count of open to-dos (48 Bold), "left to do", and a white-on-`#3A3A3C` progress bar like a media scrubber.
+- **List:** 30pt rows at 13 Semibold white; 16pt ring checkbox `#545458`; done rows get a blue `#0A84FF` filled check with `#636366` strikethrough text; hover row is `#1C1C1E`.
+- **Focused new row:** navy wash `#0B2A55`, blue ring and caret, placeholder `#5F7FAE`.
+- **Accent:** system blue `#0A84FF`, used only for the date, checks and focus. Dark only.
+
+Screens: `screens/v2/02-list.png` · `03-empty` · `04-add-new-row-focused` · `05-enter-next-row`
