@@ -136,3 +136,7 @@ Testing hooks (environment variables):
 ## Design
 
 The UI was designed in [Paper](https://paper.design) before any code was written. It started as a native light/dark popover (v1) and moved to the black widget style (v2) that shipped. See [design/](design/) for the brief, both rounds, and the palette.
+
+## License
+
+[MIT](LICENSE) © 2026 Malik Townsend
