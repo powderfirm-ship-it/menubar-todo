@@ -13,7 +13,7 @@ final class PanelState: ObservableObject {
 
     /// Just-checked to-dos stay visible in the list for a moment (so the
     /// check registers), then archive themselves.
-    @Published private(set) var lingering: Set<UUID> = []
+    @Published var lingering: Set<UUID> = []
 
     func linger(_ id: UUID) {
         lingering.insert(id)

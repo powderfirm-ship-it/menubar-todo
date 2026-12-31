@@ -1,7 +1,7 @@
 APP := build/Menubar Todo.app
 INSTALLED := /Applications/Menubar Todo.app
 
-.PHONY: app run install uninstall test icon clean
+.PHONY: app run install uninstall test icon screenshots clean
 
 ## Build the .app bundle into ./build
 app:
@@ -25,6 +25,10 @@ uninstall:
 
 test:
 	swift test
+
+## Re-render the README screenshots and demo GIF into docs/ from sample data
+screenshots: app
+	MENUBAR_TODO_SNAPSHOTS="$(CURDIR)/docs" "$(APP)/Contents/MacOS/MenubarTodo"
 
 ## Re-render the app icon from assets/icon.svg
 icon:

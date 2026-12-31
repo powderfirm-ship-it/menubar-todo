@@ -1,6 +1,6 @@
 # Menubar Todo: design brief
 
-Paper file: **Menubar Todo** (https://app.paper.design/file/01MB50BD5SFF1VM0JPC06FHN6T)
+Designed in [Paper](https://paper.design) (file: "Menubar Todo"). Screens exported to `screens/`; see [README.md](README.md) for a gallery.
 
 ## Direction
 A quiet, native macOS menu-bar panel. The only colour is the evergreen check and the + button.

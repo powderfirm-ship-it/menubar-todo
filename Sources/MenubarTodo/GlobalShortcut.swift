@@ -93,8 +93,10 @@ final class GlobalShortcut: ObservableObject {
     private static let comboKey = "globalShortcut"
     private static let offKey = "globalShortcutOff"
 
-    init(onPress: @escaping () -> Void) {
+    /// `register: false` builds it without claiming the hotkey (screenshots).
+    init(register: Bool = true, onPress: @escaping () -> Void) {
         hotKey.onPress = onPress
+        registers = register
         if defaults.bool(forKey: Self.offKey) {
             combo = nil
         } else if let data = defaults.data(forKey: Self.comboKey),
@@ -134,8 +136,10 @@ final class GlobalShortcut: ObservableObject {
         return true
     }
 
+    private var registers = true
+
     private func apply() {
-        guard !isRecording else { return }
+        guard !isRecording, registers else { return }
         hotKey.unregister()
         guard let combo else {
             registrationFailed = false

@@ -12,6 +12,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panelController: PanelController!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // `make screenshots`: render the README images, then quit.
+        if let dir = env["MENUBAR_TODO_SNAPSHOTS"] {
+            Snapshots.run(into: URL(fileURLWithPath: dir))
+            NSApp.terminate(nil)
+            return
+        }
+
         installMainMenu()
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)

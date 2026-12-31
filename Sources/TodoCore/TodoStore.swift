@@ -73,6 +73,12 @@ public final class TodoStore: ObservableObject {
         self.items = Self.load(from: fileURL)
     }
 
+    /// In-memory store with the given items (screenshots, previews). Never saves.
+    public init(items: [Todo]) {
+        self.fileURL = nil
+        self.items = items
+    }
+
     /// ~/Library/Application Support/MenubarTodo/todos.json
     public nonisolated static var defaultFileURL: URL? {
         FileManager.default

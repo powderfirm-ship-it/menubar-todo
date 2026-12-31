@@ -601,7 +601,7 @@ private struct CheckCircle: View {
 
 // MARK: - Due date picker
 
-private struct DuePicker: View {
+struct DuePicker: View {
     let current: Date?
     let onPick: (Date?) -> Void
     @State private var selection: Date
