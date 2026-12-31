@@ -55,3 +55,5 @@ Screens: `screens/v2/02-list.png` · `03-empty` · `04-add-new-row-focused` · `
 
 **Timing (added after build):** each to-do stores `createdAt` (first save), `completedAt`, and an optional `dueDate` (day only). Row metadata uses 11pt Medium tabular figures on the right: active rows show a due chip (`#2C2C2E` capsule; red `#FF6961` when overdue, green when today) or the creation time in `#636366` (switchable with ••• → Show Times); archived rows show "took 3h 20m" in `#8E8E93`, or "on time" (green) / "Nd late" (red) when there was a due date. Due dates are set from a calendar button on hover or while typing.
 
+**Reorder and overflow (added after build):** active rows can be dragged to any position (rows swap live while dragging) or moved with ⌥⌘↑/↓ while editing. Lists longer than 8 rows scroll inside a fixed area; the edges fade (20pt top once scrolled, 36pt bottom while rows remain) and a `#2C2C2E` capsule reading "N more ⌄" (11 Semibold) sits on the bottom edge and scrolls to the end when clicked.
+

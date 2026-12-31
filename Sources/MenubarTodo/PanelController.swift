@@ -8,6 +8,8 @@ import TodoCore
 final class PanelState: ObservableObject {
     enum Tab { case list, archive }
     @Published var tab: Tab = .list
+    /// The row being dragged to a new position, if any.
+    var dragging: UUID?
 
     /// Just-checked to-dos stay visible in the list for a moment (so the
     /// check registers), then archive themselves.
@@ -119,6 +121,7 @@ final class PanelController: NSObject {
     func close() {
         guard panel.isVisible else { return }
         store.endEditing()
+        state.dragging = nil
         panel.orderOut(nil)
         lastClosed = Date()
         statusItem?.button?.highlight(false)
@@ -209,6 +212,12 @@ final class PanelController: NSObject {
         }
         if mods == .command, key == "n" {
             newTodo()
+            return true
+        }
+        // ⌥⌘↑ / ⌥⌘↓ move the row you're typing in.
+        let chord = mods.intersection([.command, .option, .shift, .control])
+        if chord == [.command, .option], keyCode == 126 || keyCode == 125, let id = store.editingID {
+            store.moveStep(id, by: keyCode == 126 ? -1 : 1)
             return true
         }
         if mods == .command, key == "w" {

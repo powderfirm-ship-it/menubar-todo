@@ -18,6 +18,8 @@ checkmark icon in the menu bar and a black panel drops down with your to-dos.
 | Click the circle | Mark done. It shows the check for a moment, then moves to the archive |
 | Tray tab | See archived to-dos. Uncheck one to bring it back, or **Clear** to empty the archive |
 | Click a to-do's text | Edit it |
+| Drag an active to-do | Move it anywhere in the list (dropping it in another app pastes its text) |
+| **⌥⌘↑** / **⌥⌘↓** while typing in a row | Move that row up or down |
 | Hover a row, click **×** | Delete it |
 | Hover a row, click the **calendar** | Give it a due date (Today, Tomorrow, Next Week, or any day). Click the date chip to change or remove it |
 | **Esc** (not typing), **⌘W**, or click anywhere else | Close the panel |
@@ -36,11 +38,14 @@ when it was completed.
   due date, or "on time" / "2d late" if they did.
 - Hover a to-do's text to see the full times.
 
+When there are more than 8 rows, the list scrolls: the edge fades and a
+"N more" pill shows how many are below. Click it to jump to the bottom.
+
 To-dos are saved as JSON at `~/Library/Application Support/MenubarTodo/todos.json`.
 
 ## Build and run
 
-Needs macOS 14 or later and Xcode (or the Swift toolchain).
+Needs macOS 15 or later and Xcode (or the Swift toolchain).
 
 ```sh
 make run        # build build/Menubar Todo.app and launch it

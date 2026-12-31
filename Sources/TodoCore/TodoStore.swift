@@ -181,6 +181,28 @@ public final class TodoStore: ObservableObject {
         save()
     }
 
+    // MARK: Reordering
+
+    /// Moves a to-do into another one's place (the order of active to-dos is
+    /// the order of `items`). Moving down lands after the target, moving up
+    /// lands before it, so dragging over rows swaps them one at a time.
+    public func move(_ id: UUID, to targetID: UUID) {
+        guard id != targetID, let from = index(of: id), let to = index(of: targetID) else { return }
+        let item = items.remove(at: from)
+        guard let target = index(of: targetID) else { items.insert(item, at: from); return }
+        items.insert(item, at: from < to ? target + 1 : target)
+        save()
+    }
+
+    /// Moves an active to-do one place up (-1) or down (+1) among active to-dos.
+    public func moveStep(_ id: UUID, by offset: Int) {
+        let open = openItems
+        guard let i = open.firstIndex(where: { $0.id == id }) else { return }
+        let j = i + offset
+        guard open.indices.contains(j) else { return }
+        move(id, to: open[j].id)
+    }
+
     public func delete(_ id: UUID) {
         if editingID == id { editingID = nil }
         items.removeAll { $0.id == id }

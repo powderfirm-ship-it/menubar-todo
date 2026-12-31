@@ -211,3 +211,47 @@ final class TimingTests: XCTestCase {
         XCTAssertNil(store.items[0].dueDate)
     }
 }
+
+@MainActor
+final class ReorderTests: XCTestCase {
+    private func store(_ titles: [String]) -> TodoStore {
+        let s = TodoStore(fileURL: nil)
+        s.beginNew()
+        for t in titles {
+            s.setTitle(t, for: s.editingID!)
+            s.commit(s.editingID!)
+        }
+        s.endEditing()
+        return s
+    }
+    private func id(_ s: TodoStore, _ t: String) -> UUID { s.items.first { $0.title == t }!.id }
+
+    func testMoveDownAndUp() {
+        let s = store(["A", "B", "C", "D"])
+        s.move(id(s, "A"), to: id(s, "C"))
+        XCTAssertEqual(s.items.map(\.title), ["B", "C", "A", "D"])
+        s.move(id(s, "D"), to: id(s, "B"))
+        XCTAssertEqual(s.items.map(\.title), ["D", "B", "C", "A"])
+    }
+
+    func testMoveStepSkipsDoneItems() {
+        let s = store(["A", "B", "C"])
+        s.toggle(id(s, "B"))  // B done, stays in place in `items`
+        s.moveStep(id(s, "C"), by: -1)
+        XCTAssertEqual(s.openItems.map(\.title), ["C", "A"])
+        s.moveStep(id(s, "C"), by: -1)  // already first: no change
+        XCTAssertEqual(s.openItems.map(\.title), ["C", "A"])
+    }
+
+    func testOrderPersists() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("mt-reorder-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let s = TodoStore(fileURL: url)
+        s.beginNew()
+        for t in ["A", "B", "C"] { s.setTitle(t, for: s.editingID!); s.commit(s.editingID!) }
+        s.endEditing()
+        s.move(id(s, "C"), to: id(s, "A"))
+        XCTAssertEqual(TodoStore(fileURL: url).items.map(\.title), ["C", "A", "B"])
+    }
+}

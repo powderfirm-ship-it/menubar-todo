@@ -77,21 +77,168 @@ struct PanelView: View {
     private func rowList(_ rows: [Todo]) -> some View {
         let stack = VStack(spacing: Theme.rowSpacing) {
             ForEach(rows) { todo in
-                TodoRow(todo: todo, focusedID: $focusedID).id(todo.id)
+                TodoRow(todo: todo, focusedID: $focusedID)
+                    .modifier(Reorderable(
+                        todo: todo,
+                        enabled: state.tab == .list && !todo.isDone && store.editingID != todo.id
+                    ))
+                    .id(todo.id)
             }
         }
+        // A drop that lands between rows still ends the drag cleanly.
+        .onDrop(of: [.text], delegate: EndDragDelegate(state: state))
+
         if rows.count > Theme.maxVisibleRows {
-            let n = CGFloat(Theme.maxVisibleRows)
-            ScrollViewReader { proxy in
-                ScrollView(.vertical) { stack }
-                    .scrollIndicators(.never)
-                    .frame(height: n * Theme.rowHeight + (n - 1) * Theme.rowSpacing)
-                    .onChange(of: store.editingID) { _, id in
-                        if let id { withAnimation { proxy.scrollTo(id) } }
-                    }
-            }
+            ScrollingRows(
+                rowCount: rows.count,
+                lastID: rows.last?.id,
+                editingID: store.editingID
+            ) { stack }
         } else {
             stack
+        }
+    }
+}
+
+// MARK: - Reordering
+
+/// Drag an active row onto another to move it there; rows swap live as you drag.
+private struct Reorderable: ViewModifier {
+    @EnvironmentObject private var store: TodoStore
+    @EnvironmentObject private var state: PanelState
+    let todo: Todo
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .onDrag {
+                    state.dragging = todo.id
+                    // Dropped in another app, a row pastes as its text.
+                    return NSItemProvider(object: todo.title as NSString)
+                } preview: {
+                    Text(todo.title)
+                        .font(Theme.rowFont)
+                        .foregroundStyle(Theme.primary)
+                        .lineLimit(1)
+                        .padding(.horizontal, 10)
+                        .frame(height: Theme.rowHeight)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(Theme.pill))
+                }
+                .onDrop(of: [.text], delegate: RowDropDelegate(target: todo, store: store, state: state))
+        } else {
+            content
+        }
+    }
+}
+
+private struct RowDropDelegate: DropDelegate {
+    let target: Todo
+    let store: TodoStore
+    let state: PanelState
+
+    func validateDrop(info: DropInfo) -> Bool { state.dragging != nil }
+
+    func dropEntered(info: DropInfo) {
+        guard let dragged = state.dragging, dragged != target.id, !target.isDone else { return }
+        withAnimation(.easeOut(duration: 0.15)) { store.move(dragged, to: target.id) }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+
+    func performDrop(info: DropInfo) -> Bool {
+        state.dragging = nil
+        return true
+    }
+}
+
+private struct EndDragDelegate: DropDelegate {
+    let state: PanelState
+    func validateDrop(info: DropInfo) -> Bool { state.dragging != nil }
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+    func performDrop(info: DropInfo) -> Bool {
+        state.dragging = nil
+        return true
+    }
+}
+
+// MARK: - Scrolling list
+
+private struct ScrollMetrics: Equatable {
+    var offset: CGFloat = 0
+    var height: CGFloat = 0
+}
+
+/// Fixed-height list that fades at the edges with more rows beyond them, and
+/// shows a "N more" pill when rows are hidden below.
+private struct ScrollingRows<Content: View>: View {
+    let rowCount: Int
+    let lastID: UUID?
+    let editingID: UUID?
+    @ViewBuilder var content: Content
+
+    @State private var metrics = ScrollMetrics()
+
+    private let rowPitch = Theme.rowHeight + Theme.rowSpacing
+    private var viewport: CGFloat {
+        let n = CGFloat(Theme.maxVisibleRows)
+        return n * Theme.rowHeight + (n - 1) * Theme.rowSpacing
+    }
+
+    private var hiddenAbove: Bool { metrics.offset > 2 }
+    private var hiddenBelow: Int {
+        let below = metrics.height - metrics.offset - viewport
+        return below > 4 ? Int((below / rowPitch).rounded(.up)) : 0
+    }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.vertical) { content }
+            .scrollIndicators(.never)
+            .frame(height: viewport)
+            .onScrollGeometryChange(for: ScrollMetrics.self) { geo in
+                ScrollMetrics(offset: geo.contentOffset.y + geo.contentInsets.top, height: geo.contentSize.height)
+            } action: { _, new in
+                metrics = new
+            }
+            .mask(edgeFade)
+            .overlay(alignment: .bottom) {
+                if hiddenBelow > 0 {
+                    Button {
+                        if let lastID { withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(lastID, anchor: .bottom) } }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("\(hiddenBelow) more")
+                            Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
+                        }
+                        .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(Theme.primary)
+                        .padding(.horizontal, 9)
+                        .frame(height: 20)
+                        .background(Capsule().fill(Theme.pill))
+                        .overlay(Capsule().strokeBorder(Theme.edge, lineWidth: 0.5))
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Scroll to see the rest")
+                    .offset(y: 10)
+                    .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.15), value: hiddenBelow > 0)
+            .onChange(of: editingID) { _, id in
+                if let id { withAnimation { proxy.scrollTo(id) } }
+            }
+        }
+    }
+
+    private var edgeFade: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [hiddenAbove ? .clear : .black, .black], startPoint: .top, endPoint: .bottom)
+                .frame(height: 20)
+            Color.black
+            LinearGradient(colors: [.black, hiddenBelow > 0 ? .clear : .black], startPoint: .top, endPoint: .bottom)
+                .frame(height: 36)
         }
     }
 }
