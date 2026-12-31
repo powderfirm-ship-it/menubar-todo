@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#ea580c"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="26" font-weight="600" fill="#ffffff">MT</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#000000"/>
+  <rect x="100.5" y="100.5" width="823" height="823" rx="184.5" fill="none" stroke="#2C2C2E" stroke-width="3"/>
+  <rect x="292" y="292" width="440" height="440" rx="120" fill="none" stroke="#FFFFFF" stroke-width="44"/>
+  <path d="M400 520 L478 594 L628 432" fill="none" stroke="#5BBF8F" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

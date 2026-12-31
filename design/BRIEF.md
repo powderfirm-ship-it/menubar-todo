@@ -49,4 +49,6 @@ Paper page **v2 · Notch style**. Inspired by notch/widget apps, but the panel s
 - **Focused new row:** deep green wash `#0F2E22`, green ring and caret, placeholder `#5E8F78`.
 - **Accent:** the v1 evergreen in its dark-mode tint, `#5BBF8F`, used only for the date, checks and focus. Dark only.
 
+**Change after approval:** done to-dos auto-archive. A checked row keeps its green check for about a second, then moves to the archive (tray) tab. The tab and menu items are labelled Archive.
+
 Screens: `screens/v2/02-list.png` · `03-empty` · `04-add-new-row-focused` · `05-enter-next-row`

@@ -1,0 +1,375 @@
+import AppKit
+import SwiftUI
+import TodoCore
+
+struct PanelView: View {
+    @EnvironmentObject private var store: TodoStore
+    @EnvironmentObject private var state: PanelState
+    @FocusState private var focusedID: UUID?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TopStrip()
+            HStack(alignment: .top, spacing: 18) {
+                TodayTile()
+                listColumn
+            }
+        }
+        .padding(.top, 10)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 16)
+        .frame(width: Theme.panelWidth, alignment: .topLeading)
+        .background(
+            RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous).fill(Theme.panel)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous)
+                .strokeBorder(Theme.edge, lineWidth: 0.5)
+        )
+        // Clicking empty space in the panel leaves the row being edited.
+        .contentShape(Rectangle())
+        .onTapGesture { if store.editingID != nil { store.endEditing() } }
+        .fixedSize()
+        .onChange(of: store.editingID) { _, id in
+            // The new row's text field only exists after this update renders.
+            DispatchQueue.main.async { focusedID = id }
+        }
+        .animation(.easeOut(duration: 0.12), value: store.items)
+        .animation(.easeOut(duration: 0.12), value: state.tab)
+    }
+
+    private var rows: [Todo] {
+        switch state.tab {
+        // Done to-dos archive automatically; a just-checked one lingers in place briefly.
+        case .list: store.items.filter { !$0.isDone || state.lingering.contains($0.id) }
+        case .archive: store.completedItems
+        }
+    }
+
+    @ViewBuilder
+    private var listColumn: some View {
+        let rows = rows
+        if rows.isEmpty {
+            EmptyStateView(tab: state.tab)
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                if state.tab == .archive {
+                    HStack {
+                        Text("Archive · \(rows.count)")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Theme.secondary)
+                        Spacer()
+                        Button("Clear") { store.clearCompleted() }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Theme.accent)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.top, 4)
+                }
+                rowList(rows)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private func rowList(_ rows: [Todo]) -> some View {
+        let stack = VStack(spacing: Theme.rowSpacing) {
+            ForEach(rows) { todo in
+                TodoRow(todo: todo, focusedID: $focusedID).id(todo.id)
+            }
+        }
+        if rows.count > Theme.maxVisibleRows {
+            let n = CGFloat(Theme.maxVisibleRows)
+            ScrollViewReader { proxy in
+                ScrollView(.vertical) { stack }
+                    .scrollIndicators(.never)
+                    .frame(height: n * Theme.rowHeight + (n - 1) * Theme.rowSpacing)
+                    .onChange(of: store.editingID) { _, id in
+                        if let id { withAnimation { proxy.scrollTo(id) } }
+                    }
+            }
+        } else {
+            stack
+        }
+    }
+}
+
+// MARK: - Top strip
+
+private struct TopStrip: View {
+    @EnvironmentObject private var store: TodoStore
+    @EnvironmentObject private var state: PanelState
+    @StateObject private var loginItem = LaunchAtLogin()
+
+    var body: some View {
+        HStack(spacing: 0) {
+            HStack(spacing: 4) {
+                TabButton(symbol: "list.bullet", label: "To-dos", isActive: state.tab == .list) {
+                    state.tab = .list
+                }
+                TabButton(symbol: "tray", label: "Archive", isActive: state.tab == .archive) {
+                    store.endEditing()
+                    state.tab = .archive
+                }
+            }
+            Spacer()
+            HStack(spacing: 6) {
+                Button {
+                    state.tab = .list
+                    store.beginNew()
+                } label: {
+                    Image(systemName: "plus").font(.system(size: 14, weight: .semibold))
+                }
+                .buttonStyle(CircleIconButtonStyle())
+                .help("New to-do (⌘N)")
+
+                Menu {
+                    Toggle("Launch at Login", isOn: Binding(
+                        get: { loginItem.isEnabled },
+                        set: { loginItem.set($0) }
+                    ))
+                    Button("Clear Archive") { store.clearCompleted() }
+                        .disabled(store.completedItems.isEmpty)
+                    Divider()
+                    Button("Quit Menubar Todo") { NSApp.terminate(nil) }
+                        .keyboardShortcut("q")
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.system(size: 17, weight: .regular))
+                        .foregroundStyle(Theme.primary)
+                        .frame(width: 26, height: 26)
+                        .contentShape(Rectangle())
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("More")
+                .onAppear { loginItem.refresh() }
+            }
+        }
+        .frame(height: 28)
+    }
+}
+
+private struct TabButton: View {
+    let symbol: String
+    let label: String
+    let isActive: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(isActive ? Theme.primary : Theme.secondary)
+                .frame(width: 36, height: 26)
+                .background(
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(isActive ? Theme.pill : .clear)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(label)
+        .accessibilityLabel(label)
+    }
+}
+
+private struct CircleIconButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(Theme.primary)
+            .frame(width: 26, height: 26)
+            .background(Circle().fill(configuration.isPressed ? Theme.track : .clear))
+            .contentShape(Circle())
+    }
+}
+
+// MARK: - Today tile
+
+private struct TodayTile: View {
+    @EnvironmentObject private var store: TodoStore
+
+    private static let dateFormat: DateFormatter = {
+        let f = DateFormatter()
+        f.setLocalizedDateFormatFromTemplate("EEEMMMd")
+        return f
+    }()
+
+    var body: some View {
+        let open = store.openCount
+        let doneToday = store.completedToday().count
+        let total = open + doneToday
+        let fraction = total == 0 ? 0 : CGFloat(doneToday) / CGFloat(total)
+
+        VStack(alignment: .leading, spacing: 0) {
+            Text(Self.dateFormat.string(from: Date()).uppercased())
+                .font(.system(size: 11, weight: .bold))
+                .tracking(0.66)
+                .foregroundStyle(Theme.accent)
+                .lineLimit(1)
+            Text("\(open)")
+                .font(.system(size: 48, weight: .bold))
+                .tracking(-1.4)
+                .foregroundStyle(Theme.primary)
+                .frame(height: 52)
+                .contentTransition(.numericText())
+            Text(open == 0 ? "all clear" : "left to do")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.secondary)
+            Spacer(minLength: 0)
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.track)
+                    Capsule().fill(Theme.primary).frame(width: geo.size.width * fraction)
+                }
+            }
+            .frame(height: 4)
+        }
+        .padding(14)
+        .frame(width: 132, height: 132, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.tile))
+    }
+}
+
+// MARK: - Rows
+
+private struct TodoRow: View {
+    @EnvironmentObject private var store: TodoStore
+    @EnvironmentObject private var state: PanelState
+    let todo: Todo
+    var focusedID: FocusState<UUID?>.Binding
+    @State private var hovering = false
+
+    private var isEditing: Bool { store.editingID == todo.id }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button {
+                let completing = !todo.isDone
+                store.toggle(todo.id)
+                if completing && state.tab == .list { state.linger(todo.id) }
+            } label: {
+                CheckCircle(isDone: todo.isDone, highlighted: isEditing)
+            }
+            .buttonStyle(.plain)
+            .disabled(isEditing && todo.title.isEmpty)
+            .help(todo.isDone ? "Mark as not done" : "Mark as done")
+
+            title
+
+            trailing.frame(width: 16, height: 16)
+        }
+        .padding(.horizontal, 8)
+        .frame(height: Theme.rowHeight)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(rowFill)
+        )
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+    }
+
+    private var rowFill: Color {
+        if isEditing { return Theme.focusWash }
+        return hovering ? Theme.tile : .clear
+    }
+
+    @ViewBuilder
+    private var title: some View {
+        if isEditing {
+            ZStack(alignment: .leading) {
+                if store.title(for: todo.id).isEmpty {
+                    Text("New to-do")
+                        .font(Theme.rowFont)
+                        .foregroundStyle(Theme.placeholder)
+                        .allowsHitTesting(false)
+                }
+                TextField("", text: Binding(
+                    get: { store.title(for: todo.id) },
+                    set: { store.setTitle($0, for: todo.id) }
+                ))
+                .textFieldStyle(.plain)
+                .font(Theme.rowFont)
+                .foregroundStyle(Theme.primary)
+                .focused(focusedID, equals: todo.id)
+                .onSubmit { store.commit(todo.id) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            Text(todo.title)
+                .font(todo.isDone ? Theme.rowDoneFont : Theme.rowFont)
+                .strikethrough(todo.isDone, color: Theme.tertiary)
+                .foregroundStyle(todo.isDone ? Theme.tertiary : Theme.primary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    if !todo.isDone { store.editingID = todo.id }
+                }
+                .help(todo.title)
+        }
+    }
+
+    @ViewBuilder
+    private var trailing: some View {
+        if hovering && !isEditing {
+            Button { store.delete(todo.id) } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(Theme.secondary)
+                    .frame(width: 16, height: 16)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Delete")
+        } else {
+            Color.clear
+        }
+    }
+}
+
+private struct CheckCircle: View {
+    let isDone: Bool
+    let highlighted: Bool
+
+    var body: some View {
+        ZStack {
+            if isDone {
+                Circle().fill(Theme.accent)
+                Image(systemName: "checkmark")
+                    .font(.system(size: 8, weight: .heavy))
+                    .foregroundStyle(Theme.onAccent)
+            } else {
+                Circle().strokeBorder(highlighted ? Theme.accent : Theme.ring, lineWidth: 1.5)
+            }
+        }
+        .frame(width: 16, height: 16)
+        .contentShape(Circle())
+    }
+}
+
+// MARK: - Empty state
+
+private struct EmptyStateView: View {
+    let tab: PanelState.Tab
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Image(systemName: tab == .list ? "checkmark.square" : "tray")
+                .font(.system(size: 24, weight: .regular))
+                .foregroundStyle(Theme.secondary)
+                .padding(.bottom, 6)
+            Text(tab == .list ? "Nothing to do" : "Nothing archived yet")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(Theme.primary)
+            Text(tab == .list ? "Press + or ⌘N to add one." : "Done to-dos move here automatically.")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.secondary)
+        }
+        .frame(maxWidth: .infinity, minHeight: 132)
+    }
+}
